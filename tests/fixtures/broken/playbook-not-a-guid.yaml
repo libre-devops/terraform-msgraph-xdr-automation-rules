@@ -1,0 +1,8 @@
+automation_rules:
+  triage:
+    triggers_on: alert
+    tenant_wide: true
+    match_all: true
+    action:
+      run_playbook:
+        playbook_id: Triage

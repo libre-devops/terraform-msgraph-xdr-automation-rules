@@ -1,0 +1,1683 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/libre-devops/terraform-msgraph-xdr-automation-rules/main/schema/automation-rules.schema.json",
+  "title": "Microsoft Defender automation rules",
+  "description": "Defender automation rules in YAML, for passing to terraform-msgraph-xdr-automation-rules with yamldecode, as its examples do. The keys are the module's own input names, and the module checks the same and more.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["automation_rules"],
+  "properties": {
+    "automation_rules": {
+      "description": "Automation rules, keyed by a stable name. The key gives the rule its id, so renaming one deletes its rule and makes another.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "rule": {
+      "description": "One automation rule: when it runs, what must match, and the one thing it does.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["triggers_on", "action"],
+      "properties": {
+        "display_name": {
+          "description": "The rule's name in the portal. At most 200 characters. Default the key.",
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 200
+        },
+        "id": {
+          "description": "The id of a rule that already exists, written exactly as Graph lists it, to take it over. Everything in it is replaced. Default a GUID worked out from the key.",
+          "$ref": "#/$defs/guid"
+        },
+        "enabled": {
+          "description": "False keeps the rule but stops it running.",
+          "type": "boolean",
+          "default": true
+        },
+        "triggers_on": {
+          "description": "What starts the rule.",
+          "enum": ["alert", "case"]
+        },
+        "triggers_when": {
+          "description": "Whether a new one starts the rule or, for a case, an update to one.",
+          "enum": ["created", "updated"],
+          "default": "created"
+        },
+        "expiration_date_time": {
+          "description": "When the rule stops running, in UTC and written like \"2027-06-30T17:00:00Z\". Once it has passed, Graph refuses every change to the rule until the time is moved on or taken out.",
+          "$ref": "#/$defs/time"
+        },
+        "workspace_ids": {
+          "description": "For alert rules: the GUIDs of the Log Analytics workspaces whose alerts count.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/workspace_id" }
+        },
+        "tenant_wide": {
+          "description": "For alert rules, in place of workspace_ids: true takes alerts from every workspace.",
+          "type": "boolean",
+          "default": false
+        },
+        "case_types": {
+          "description": "For case rules: Incident, Default (a generic case), or both.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "description": "One case type.",
+            "enum": ["Incident", "Default"]
+          }
+        },
+        "conditions": {
+          "description": "What must be true for the action to run: at least one item, unless match_all is true. Every item must match.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/item" }
+        },
+        "match_all": {
+          "description": "True for a rule with no conditions, which acts on every alert or case it covers.",
+          "type": "boolean",
+          "default": false
+        },
+        "action": { "$ref": "#/$defs/action" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["match_all"],
+            "properties": {
+              "match_all": { "const": true }
+            }
+          },
+          "then": {
+            "properties": {
+              "conditions": {
+                "description": "match_all is for a rule with no conditions: leave out one or the other.",
+                "not": {}
+              }
+            }
+          },
+          "else": {
+            "required": ["conditions"],
+            "properties": {
+              "conditions": {
+                "description": "Or set match_all: true, for a rule that acts on every alert or case it covers."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["triggers_on"],
+            "properties": {
+              "triggers_on": { "const": "alert" }
+            }
+          },
+          "then": {
+            "if": {
+              "required": ["tenant_wide"],
+              "properties": {
+                "tenant_wide": { "const": true }
+              }
+            },
+            "then": {
+              "properties": {
+                "workspace_ids": {
+                  "description": "tenant_wide already covers every workspace.",
+                  "not": {}
+                }
+              }
+            },
+            "else": {
+              "required": ["workspace_ids"],
+              "properties": {
+                "workspace_ids": {
+                  "description": "Or set tenant_wide: true, to cover every workspace."
+                }
+              }
+            },
+            "properties": {
+              "triggers_when": {
+                "description": "Only a case can start a rule when it is updated.",
+                "const": "created"
+              },
+              "case_types": {
+                "description": "An alert rule has no case types. It takes workspace_ids or tenant_wide.",
+                "not": {}
+              },
+              "conditions": { "$ref": "#/$defs/alert_conditions" },
+              "action": {
+                "properties": {
+                  "create_case_tasks": {
+                    "description": "This acts on a case, so it needs triggers_on: case.",
+                    "not": {}
+                  },
+                  "send_case_email": {
+                    "description": "This acts on a case, so it needs triggers_on: case.",
+                    "not": {}
+                  },
+                  "update_case": {
+                    "description": "This acts on a case, so it needs triggers_on: case.",
+                    "not": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["triggers_on"],
+            "properties": {
+              "triggers_on": { "const": "case" }
+            }
+          },
+          "then": {
+            "required": ["case_types"],
+            "properties": {
+              "workspace_ids": {
+                "description": "A case rule has no workspaces: it covers every case of its case_types.",
+                "not": {}
+              },
+              "tenant_wide": {
+                "description": "A case rule already covers every case of its case_types.",
+                "const": false
+              },
+              "conditions": {
+                "allOf": [
+                  { "$ref": "#/$defs/case_conditions" },
+                  { "$ref": "#/$defs/one_level_of_groups" }
+                ]
+              },
+              "action": {
+                "properties": {
+                  "update_alert": {
+                    "description": "This acts on an alert, so it needs triggers_on: alert.",
+                    "not": {}
+                  }
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "not": {
+                    "required": ["case_types"],
+                    "properties": {
+                      "case_types": { "const": ["Incident"] }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "conditions": { "$ref": "#/$defs/no_incident_properties" },
+                    "action": {
+                      "properties": {
+                        "run_playbook": {
+                          "description": "In a case rule a playbook runs on incidents, so case_types must be [Incident].",
+                          "not": {}
+                        },
+                        "update_case": {
+                          "properties": {
+                            "classification": {
+                              "description": "Only Incident cases have this field, so case_types must be [Incident].",
+                              "not": {}
+                            },
+                            "determination": {
+                              "description": "Only Incident cases have this field, so case_types must be [Incident].",
+                              "not": {}
+                            },
+                            "severity": {
+                              "description": "Only Incident cases have this field, so case_types must be [Incident].",
+                              "not": {}
+                            },
+                            "summary": {
+                              "description": "Only Incident cases have this field, so case_types must be [Incident].",
+                              "not": {}
+                            },
+                            "tags": {
+                              "description": "Only Incident cases have this field, so case_types must be [Incident].",
+                              "not": {}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "not": {
+                    "required": ["case_types"],
+                    "properties": {
+                      "case_types": { "const": ["Default"] }
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "conditions": { "$ref": "#/$defs/no_default_properties" },
+                    "action": {
+                      "properties": {
+                        "update_case": {
+                          "properties": {
+                            "closing_notes": {
+                              "description": "Only Default cases have this field, so case_types must be [Default].",
+                              "not": {}
+                            },
+                            "priority": {
+                              "description": "Only Default cases have this field, so case_types must be [Default].",
+                              "not": {}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "case_types": { "minItems": 2 }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "conditions": { "$ref": "#/$defs/no_dynamic_properties" },
+                    "action": {
+                      "properties": {
+                        "update_case": {
+                          "properties": {
+                            "custom_fields": {
+                              "description": "A custom field belongs to one case type, so case_types must name just one.",
+                              "not": {}
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "required": ["triggers_when"],
+              "properties": {
+                "triggers_when": { "const": "updated" }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "conditions": { "$ref": "#/$defs/no_changes" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "conditions": { "minItems": 2 }
+            }
+          },
+          "then": {
+            "properties": {
+              "conditions": { "$ref": "#/$defs/one_level_of_groups" }
+            }
+          }
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "description": "What to check, by Graph's name for it. Names that start with alert are for alert rules, and names that start with case for case rules.",
+          "type": "string"
+        },
+        "operator": {
+          "description": "How the value is compared. Which ones a property takes is in the README.",
+          "enum": [
+            "is",
+            "isNot",
+            "contains",
+            "doesNotContain",
+            "isAnyOf",
+            "isNoneOf",
+            "isBefore",
+            "isAfter"
+          ],
+          "default": "is"
+        },
+        "values": {
+          "description": "What the property is compared with. Leave it out when change is changed or added.",
+          "type": "array",
+          "items": {
+            "description": "One value.",
+            "type": ["string", "number"],
+            "pattern": "\\S"
+          }
+        },
+        "change": {
+          "description": "Asks what an update did to the property, not what it holds now. Needs triggers_when: updated.",
+          "enum": ["changed", "changedFrom", "changedTo", "added"]
+        },
+        "field_id": {
+          "description": "For caseCustomField: the id of the custom field.",
+          "$ref": "#/$defs/guid"
+        },
+        "sla_policy_id": {
+          "description": "For caseSlaPolicyDictionary: the id of the SLA policy.",
+          "$ref": "#/$defs/guid"
+        },
+        "any": {
+          "description": "A group in which one item is enough.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/group_item" }
+        },
+        "all": {
+          "description": "A group in which every item must match.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/group_item" }
+        }
+      },
+      "oneOf": [
+        { "required": ["property"] },
+        { "required": ["any"] },
+        { "required": ["all"] }
+      ],
+      "if": { "required": ["property"] },
+      "then": { "$ref": "#/$defs/check" },
+      "description": "One check, which has a property, or one group, which is any or all and nothing else.",
+      "else": {
+        "if": {
+          "anyOf": [
+            { "required": ["any"] },
+            { "required": ["all"] }
+          ]
+        },
+        "then": { "$ref": "#/$defs/group_alone" }
+      }
+    },
+    "group_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "description": "What to check, by Graph's name for it. Names that start with alert are for alert rules, and names that start with case for case rules.",
+          "type": "string"
+        },
+        "operator": {
+          "description": "How the value is compared. Which ones a property takes is in the README.",
+          "enum": [
+            "is",
+            "isNot",
+            "contains",
+            "doesNotContain",
+            "isAnyOf",
+            "isNoneOf",
+            "isBefore",
+            "isAfter"
+          ],
+          "default": "is"
+        },
+        "values": {
+          "description": "What the property is compared with. Leave it out when change is changed or added.",
+          "type": "array",
+          "items": {
+            "description": "One value.",
+            "type": ["string", "number"],
+            "pattern": "\\S"
+          }
+        },
+        "change": {
+          "description": "Asks what an update did to the property, not what it holds now. Needs triggers_when: updated.",
+          "enum": ["changed", "changedFrom", "changedTo", "added"]
+        },
+        "field_id": {
+          "description": "For caseCustomField: the id of the custom field.",
+          "$ref": "#/$defs/guid"
+        },
+        "sla_policy_id": {
+          "description": "For caseSlaPolicyDictionary: the id of the SLA policy.",
+          "$ref": "#/$defs/guid"
+        },
+        "any": {
+          "description": "A group in which one item is enough.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/inner_item" }
+        },
+        "all": {
+          "description": "A group in which every item must match.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/inner_item" }
+        }
+      },
+      "oneOf": [
+        { "required": ["property"] },
+        { "required": ["any"] },
+        { "required": ["all"] }
+      ],
+      "if": { "required": ["property"] },
+      "then": { "$ref": "#/$defs/check" },
+      "description": "One check, which has a property, or one group, which is any or all and nothing else.",
+      "else": {
+        "if": {
+          "anyOf": [
+            { "required": ["any"] },
+            { "required": ["all"] }
+          ]
+        },
+        "then": { "$ref": "#/$defs/group_alone" }
+      }
+    },
+    "inner_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "description": "What to check, by Graph's name for it. Names that start with alert are for alert rules, and names that start with case for case rules.",
+          "type": "string"
+        },
+        "operator": {
+          "description": "How the value is compared. Which ones a property takes is in the README.",
+          "enum": [
+            "is",
+            "isNot",
+            "contains",
+            "doesNotContain",
+            "isAnyOf",
+            "isNoneOf",
+            "isBefore",
+            "isAfter"
+          ],
+          "default": "is"
+        },
+        "values": {
+          "description": "What the property is compared with. Leave it out when change is changed or added.",
+          "type": "array",
+          "items": {
+            "description": "One value.",
+            "type": ["string", "number"],
+            "pattern": "\\S"
+          }
+        }
+      },
+      "description": "One check. Graph has no room for another group here.",
+      "required": ["property"],
+      "allOf": [
+        { "$ref": "#/$defs/check" }
+      ]
+    },
+    "group_alone": {
+      "properties": {
+        "operator": {
+          "description": "This belongs to a check, not to a group.",
+          "not": {}
+        },
+        "values": {
+          "description": "This belongs to a check, not to a group.",
+          "not": {}
+        },
+        "change": {
+          "description": "This belongs to a check, not to a group.",
+          "not": {}
+        },
+        "field_id": {
+          "description": "This belongs to a check, not to a group.",
+          "not": {}
+        },
+        "sla_policy_id": {
+          "description": "This belongs to a check, not to a group.",
+          "not": {}
+        }
+      }
+    },
+    "check": {
+      "description": "What each property takes.",
+      "allOf": [
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": {
+                "enum": [
+                  "alertAnalyticRuleId",
+                  "alertCustomDetectionName",
+                  "alertProductName",
+                  "alertSeverity",
+                  "alertStatus"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": ["values"],
+            "properties": {
+              "operator": { "enum": ["is", "isNot"] },
+              "values": { "minItems": 1 },
+              "change": {
+                "description": "Graph does not report a change of this property.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["alertProductName", "caseAlertProductName"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "description": "Exact product names from Graph's own list. These are known to work: Microsoft 365 Insider Risk Management, Microsoft Data Loss Prevention, Microsoft Defender for Cloud, Microsoft Defender for Cloud Apps, Microsoft Defender for Endpoint, Microsoft Defender for Identity, Microsoft Defender for IoT, Microsoft Defender for Office 365, Microsoft Defender XDR, Microsoft Entra ID Protection, Microsoft Sentinel, Microsoft Threat Intelligence."
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["alertSeverity", "caseIncidentSeverity"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "items": {
+                  "description": "A severity.",
+                  "enum": [
+                    "Informational",
+                    "Low",
+                    "Medium",
+                    "High",
+                    "informational",
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["alertStatus"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "items": {
+                  "description": "A status of an alert.",
+                  "enum": [
+                    "New",
+                    "InProgress",
+                    "Resolved",
+                    "Dismissed",
+                    "new",
+                    "inProgress",
+                    "resolved",
+                    "dismissed"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["alertTitle"] }
+            }
+          },
+          "then": {
+            "required": ["operator", "values"],
+            "properties": {
+              "operator": {
+                "enum": ["contains", "doesNotContain"],
+                "description": "The default, is, does not suit this property."
+              },
+              "values": { "minItems": 1 },
+              "change": {
+                "description": "Graph does not report a change of this property.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseAssignedTo", "caseIncidentSeverity", "casePriority", "caseStatus"] }
+            }
+          },
+          "then": {
+            "if": { "required": ["change"] },
+            "then": { "$ref": "#/$defs/value_change" },
+            "else": {
+              "required": ["values"],
+              "properties": {
+                "operator": { "enum": ["is", "isNot"] },
+                "values": { "minItems": 1 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["casePriority"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "items": {
+                  "description": "The name of a priority, not a number.",
+                  "enum": [
+                    "veryLow",
+                    "low",
+                    "medium",
+                    "high",
+                    "critical",
+                    "VeryLow",
+                    "Low",
+                    "Medium",
+                    "High",
+                    "Critical"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseStatus"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "items": { "$ref": "#/$defs/case_status_id" }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseIncidentCategories"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "items": {
+                  "description": "A category.",
+                  "enum": [
+                    "Reconnaissance",
+                    "ResourceDevelopment",
+                    "InitialAccess",
+                    "Execution",
+                    "Persistence",
+                    "PrivilegeEscalation",
+                    "DefenseEvasion",
+                    "CredentialAccess",
+                    "Discovery",
+                    "LateralMovement",
+                    "Collection",
+                    "CommandAndControl",
+                    "Exfiltration",
+                    "Impact",
+                    "Exploit",
+                    "Evasion",
+                    "ImpairProcessControl",
+                    "InhibitResponseFunction",
+                    "SuspiciousActivity",
+                    "PreAttack",
+                    "reconnaissance",
+                    "resourceDevelopment",
+                    "initialAccess",
+                    "execution",
+                    "persistence",
+                    "privilegeEscalation",
+                    "defenseEvasion",
+                    "credentialAccess",
+                    "discovery",
+                    "lateralMovement",
+                    "collection",
+                    "commandAndControl",
+                    "exfiltration",
+                    "impact",
+                    "exploit",
+                    "evasion",
+                    "impairProcessControl",
+                    "inhibitResponseFunction",
+                    "suspiciousActivity",
+                    "preAttack"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseClosingNotes", "caseDescription", "caseDisplayName"] }
+            }
+          },
+          "then": {
+            "if": { "required": ["change"] },
+            "then": { "$ref": "#/$defs/value_change" },
+            "else": {
+              "required": ["operator", "values"],
+              "properties": {
+                "operator": {
+                  "enum": ["contains", "doesNotContain"],
+                  "description": "The default, is, does not suit this property."
+                },
+                "values": { "minItems": 1 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseDueDate"] }
+            }
+          },
+          "then": {
+            "required": ["values"],
+            "properties": {
+              "operator": { "enum": ["is", "isBefore", "isAfter"] },
+              "values": { "minItems": 1 },
+              "change": {
+                "description": "Graph does not report a change of this property.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": {
+                "enum": [
+                  "caseAlertProductName",
+                  "caseAlertTitle",
+                  "caseIncidentCategories",
+                  "caseIncidentCustomDetectionRuleIds",
+                  "caseIncidentRelatedAnalyticRuleIds"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": ["operator", "values"],
+            "properties": {
+              "operator": {
+                "enum": ["isAnyOf", "isNoneOf"],
+                "description": "The default, is, does not suit this property."
+              },
+              "values": { "minItems": 1 },
+              "change": {
+                "description": "Graph does not report a change of this property.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "pattern": "^caseEvidence" }
+            }
+          },
+          "then": {
+            "required": ["operator", "values"],
+            "properties": {
+              "operator": {
+                "enum": ["isAnyOf", "isNoneOf"],
+                "description": "The default, is, does not suit this property."
+              },
+              "values": { "minItems": 1 },
+              "change": {
+                "description": "Graph does not report a change of this property.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseIncidentTags"] }
+            }
+          },
+          "then": {
+            "if": { "required": ["change"] },
+            "then": { "$ref": "#/$defs/tag_added" },
+            "else": {
+              "required": ["operator", "values"],
+              "properties": {
+                "operator": {
+                  "enum": ["isAnyOf", "isNoneOf"],
+                  "description": "The default, is, does not suit this property."
+                },
+                "values": { "minItems": 1 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseCustomField"] }
+            }
+          },
+          "then": {
+            "required": ["field_id"],
+            "if": { "required": ["change"] },
+            "then": { "$ref": "#/$defs/value_change" },
+            "else": {
+              "required": ["values"],
+              "properties": {
+                "operator": {
+                  "enum": [
+                    "contains",
+                    "doesNotContain",
+                    "is",
+                    "isNot",
+                    "isBefore",
+                    "isAfter",
+                    "isAnyOf"
+                  ]
+                },
+                "values": { "minItems": 1 }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "field_id": {
+                "description": "This is for caseCustomField.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["property"],
+            "properties": {
+              "property": { "enum": ["caseSlaPolicyDictionary"] }
+            }
+          },
+          "then": {
+            "required": ["sla_policy_id", "change", "values"],
+            "properties": {
+              "operator": {
+                "description": "Leave this out with change.",
+                "const": "is"
+              },
+              "change": {
+                "description": "An SLA policy can only be checked for a change of its status.",
+                "enum": ["changedFrom", "changedTo"]
+              },
+              "values": {
+                "minItems": 1,
+                "items": {
+                  "description": "A status of the SLA policy.",
+                  "enum": [
+                    "Active",
+                    "AtRisk",
+                    "Breached",
+                    "Paused",
+                    "CompletedMet",
+                    "CompletedBreached",
+                    "active",
+                    "atRisk",
+                    "breached",
+                    "paused",
+                    "completedMet",
+                    "completedBreached"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sla_policy_id": {
+                "description": "This is for caseSlaPolicyDictionary.",
+                "not": {}
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": ["property"],
+                "properties": {
+                  "property": { "enum": ["caseDueDate"] }
+                }
+              },
+              {
+                "required": ["operator"],
+                "properties": {
+                  "operator": { "enum": ["isBefore", "isAfter"] }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "description": "One date or time.",
+                "maxItems": 1,
+                "items": { "$ref": "#/$defs/date_or_time" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "value_change": {
+      "description": "A check of what an update did to a value.",
+      "properties": {
+        "change": {
+          "description": "changed matches any change. changedFrom and changedTo compare the value before and after.",
+          "enum": ["changed", "changedFrom", "changedTo"]
+        },
+        "operator": {
+          "description": "Leave this out with change.",
+          "const": "is"
+        }
+      },
+      "if": {
+        "required": ["change"],
+        "properties": {
+          "change": { "const": "changed" }
+        }
+      },
+      "then": {
+        "properties": {
+          "values": {
+            "description": "changed takes no values, as any change matches.",
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "required": ["values"],
+        "properties": {
+          "values": { "minItems": 1 }
+        }
+      }
+    },
+    "tag_added": {
+      "description": "A check of whether an update added a tag, whichever it is.",
+      "properties": {
+        "change": {
+          "description": "Graph reports only that a tag was added.",
+          "const": "added"
+        },
+        "operator": {
+          "description": "Leave this out with change.",
+          "const": "is"
+        },
+        "values": {
+          "description": "added takes no values, as any new tag matches.",
+          "maxItems": 0
+        }
+      }
+    },
+    "alert_conditions": {
+      "items": {
+        "properties": {
+          "property": {
+            "description": "The properties an alert rule can check.",
+            "enum": [
+              "alertAnalyticRuleId",
+              "alertCustomDetectionName",
+              "alertProductName",
+              "alertSeverity",
+              "alertStatus",
+              "alertTitle"
+            ]
+          },
+          "any": { "$ref": "#/$defs/alert_conditions" },
+          "all": { "$ref": "#/$defs/alert_conditions" }
+        }
+      }
+    },
+    "case_conditions": {
+      "items": {
+        "properties": {
+          "property": {
+            "if": { "pattern": "^caseEvidence" },
+            "then": {
+              "description": "What an incident's evidence holds.",
+              "enum": [
+                "caseEvidenceAnalyzedMessageDeliveryAction",
+                "caseEvidenceAnalyzedMessageDeliveryLocation",
+                "caseEvidenceAnalyzedMessageP1Sender",
+                "caseEvidenceAnalyzedMessageP2Sender",
+                "caseEvidenceAnalyzedMessageRecipientEmailAddress",
+                "caseEvidenceAnalyzedMessageSenderIp",
+                "caseEvidenceAnalyzedMessageSubject",
+                "caseEvidenceAzureResourceResourceId",
+                "caseEvidenceAzureResourceSubscriptionId",
+                "caseEvidenceCloudApplicationAppId",
+                "caseEvidenceCloudApplicationDisplayName",
+                "caseEvidenceDeviceAzureAdDeviceId",
+                "caseEvidenceDeviceHostName",
+                "caseEvidenceDeviceNTDomain",
+                "caseEvidenceDeviceVersion",
+                "caseEvidenceDnsDomainName",
+                "caseEvidenceFileFileName",
+                "caseEvidenceFileFilePath",
+                "caseEvidenceFileHashValue",
+                "caseEvidenceIoTDeviceDeviceId",
+                "caseEvidenceIoTDeviceDeviceName",
+                "caseEvidenceIoTDeviceDeviceType",
+                "caseEvidenceIoTDeviceManufacturer",
+                "caseEvidenceIoTDeviceModel",
+                "caseEvidenceIoTDeviceOperatingSystem",
+                "caseEvidenceIpIpAddress",
+                "caseEvidenceMailboxDisplayName",
+                "caseEvidenceMailboxPrimaryAddress",
+                "caseEvidenceMailboxUpn",
+                "caseEvidenceMalwareCategory",
+                "caseEvidenceMalwareName",
+                "caseEvidenceProcessProcessCommandLine",
+                "caseEvidenceProcessProcessId",
+                "caseEvidenceRegistryKeyRegistryKey",
+                "caseEvidenceRegistryValueRegistryValue",
+                "caseEvidenceUrlUrl",
+                "caseEvidenceUserAadTenantId",
+                "caseEvidenceUserAccountName",
+                "caseEvidenceUserActiveDirectoryObjectGuid",
+                "caseEvidenceUserAzureAdUserId",
+                "caseEvidenceUserDomainName",
+                "caseEvidenceUserUserPrincipalName",
+                "caseEvidenceUserUserPuid",
+                "caseEvidenceUserUserSid"
+              ]
+            },
+            "else": {
+              "if": { "const": "caseType" },
+              "then": {
+                "description": "Set case_types instead: the module writes this check from it.",
+                "not": {}
+              },
+              "else": {
+                "description": "The properties a case rule can check, with those that start with caseEvidence.",
+                "enum": [
+                  "caseAlertProductName",
+                  "caseAlertTitle",
+                  "caseAssignedTo",
+                  "caseClosingNotes",
+                  "caseCustomField",
+                  "caseDescription",
+                  "caseDisplayName",
+                  "caseDueDate",
+                  "caseIncidentCategories",
+                  "caseIncidentCustomDetectionRuleIds",
+                  "caseIncidentRelatedAnalyticRuleIds",
+                  "caseIncidentSeverity",
+                  "caseIncidentTags",
+                  "casePriority",
+                  "caseSlaPolicyDictionary",
+                  "caseStatus"
+                ]
+              }
+            }
+          },
+          "any": { "$ref": "#/$defs/case_conditions" },
+          "all": { "$ref": "#/$defs/case_conditions" }
+        }
+      }
+    },
+    "no_incident_properties": {
+      "items": {
+        "properties": {
+          "property": {
+            "description": "Only Incident cases have this property, so case_types must be [Incident].",
+            "not": { "pattern": "^case(AlertProductName|AlertTitle|Incident|Evidence)" }
+          },
+          "any": { "$ref": "#/$defs/no_incident_properties" },
+          "all": { "$ref": "#/$defs/no_incident_properties" }
+        }
+      }
+    },
+    "no_default_properties": {
+      "items": {
+        "properties": {
+          "property": {
+            "description": "Only Default cases have this property, so case_types must be [Default].",
+            "not": { "enum": ["caseClosingNotes", "casePriority"] }
+          },
+          "any": { "$ref": "#/$defs/no_default_properties" },
+          "all": { "$ref": "#/$defs/no_default_properties" }
+        }
+      }
+    },
+    "no_dynamic_properties": {
+      "items": {
+        "properties": {
+          "property": {
+            "description": "This property belongs to one case type, so case_types must name just one.",
+            "not": { "enum": ["caseCustomField", "caseSlaPolicyDictionary"] }
+          },
+          "any": { "$ref": "#/$defs/no_dynamic_properties" },
+          "all": { "$ref": "#/$defs/no_dynamic_properties" }
+        }
+      }
+    },
+    "no_changes": {
+      "items": {
+        "properties": {
+          "change": {
+            "description": "Only an update changes a case, so this needs triggers_when: updated.",
+            "not": {}
+          },
+          "any": { "$ref": "#/$defs/no_changes" },
+          "all": { "$ref": "#/$defs/no_changes" }
+        }
+      }
+    },
+    "one_level_of_groups": {
+      "items": {
+        "properties": {
+          "any": {
+            "items": {
+              "properties": {
+                "any": {
+                  "description": "Graph takes three levels, counting the list of conditions. Only an alert rule whose one condition is a group can hold a group in it.",
+                  "not": {}
+                },
+                "all": {
+                  "description": "Graph takes three levels, counting the list of conditions. Only an alert rule whose one condition is a group can hold a group in it.",
+                  "not": {}
+                }
+              }
+            }
+          },
+          "all": {
+            "items": {
+              "properties": {
+                "any": {
+                  "description": "Graph takes three levels, counting the list of conditions. Only an alert rule whose one condition is a group can hold a group in it.",
+                  "not": {}
+                },
+                "all": {
+                  "description": "Graph takes three levels, counting the list of conditions. Only an alert rule whose one condition is a group can hold a group in it.",
+                  "not": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "action": {
+      "description": "What the rule does. Exactly one of these.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "run_playbook": {
+          "description": "Starts a playbook generated in Defender. It never starts a Logic App.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["playbook_id"],
+          "properties": {
+            "playbook_id": {
+              "description": "The id of the playbook. Its input must be an alert in an alert rule, and an incident case in a case rule.",
+              "$ref": "#/$defs/guid"
+            }
+          }
+        },
+        "update_alert": {
+          "description": "Sets the alert's status, classification and determination.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "classification", "determination"],
+          "properties": {
+            "status": {
+              "description": "The status to set.",
+              "enum": ["new", "inProgress", "resolved"]
+            },
+            "classification": {
+              "description": "The classification to set.",
+              "enum": ["falsePositive", "informationalExpectedActivity", "truePositive"]
+            },
+            "determination": {
+              "description": "The determination to set. Which ones Graph takes depends on the classification.",
+              "type": "string"
+            },
+            "assigned_to": {
+              "description": "The user to assign the alert to. At most 100 characters.",
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "falsePositive" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification falsePositive.",
+                    "enum": ["notMalicious", "notEnoughDataToValidate", "other"]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "informationalExpectedActivity" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification informationalExpectedActivity.",
+                    "enum": [
+                      "securityTesting",
+                      "confirmedActivity",
+                      "lineOfBusinessApplication",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "truePositive" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification truePositive.",
+                    "enum": [
+                      "malware",
+                      "unwantedSoftware",
+                      "multiStagedAttack",
+                      "compromisedAccount",
+                      "phishing",
+                      "maliciousUserActivity",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "send_case_email": {
+          "description": "Emails the case. The case does not change.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["recipients"],
+          "properties": {
+            "recipients": {
+              "description": "Who to email.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 50,
+              "items": { "$ref": "#/$defs/email" }
+            }
+          }
+        },
+        "update_case": {
+          "description": "Sets fields on the case. It must change something: email_notification_recipients alone is not enough.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "allOf": [
+            {
+              "if": { "required": ["email_notification_recipients"] },
+              "then": {
+                "description": "It must change something as well as tell someone.",
+                "minProperties": 2
+              }
+            },
+            {
+              "if": { "required": ["determination"] },
+              "then": {
+                "description": "A determination needs the classification it goes with.",
+                "required": ["classification"]
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "falsePositive" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification falsePositive.",
+                    "enum": ["notMalicious", "notEnoughDataToValidate", "other"]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "informationalExpectedActivity" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification informationalExpectedActivity.",
+                    "enum": [
+                      "securityTesting",
+                      "confirmedActivity",
+                      "lineOfBusinessApplication",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "truePositive" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification truePositive.",
+                    "enum": [
+                      "apt",
+                      "malware",
+                      "securityPersonnel",
+                      "unwantedSoftware",
+                      "multiStagedAttack",
+                      "compromisedAccount",
+                      "phishing",
+                      "maliciousUserActivity",
+                      "other"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": ["classification"],
+                "properties": {
+                  "classification": { "const": "unknown" }
+                }
+              },
+              "then": {
+                "properties": {
+                  "determination": {
+                    "description": "What Graph takes with classification unknown.",
+                    "enum": ["unknown"]
+                  }
+                }
+              }
+            }
+          ],
+          "properties": {
+            "assigned_to": {
+              "description": "The user to assign the case to. At most 150 characters.",
+              "type": "string",
+              "maxLength": 150
+            },
+            "case_status_id": {
+              "description": "The status to set.",
+              "$ref": "#/$defs/case_status_id"
+            },
+            "classification": {
+              "description": "The classification to set, on an Incident case.",
+              "enum": ["falsePositive", "informationalExpectedActivity", "truePositive", "unknown"]
+            },
+            "closing_notes": {
+              "description": "The notes to record when the case is closed, on a Default case. At most 5,000 characters.",
+              "type": "string",
+              "maxLength": 5000
+            },
+            "custom_fields": {
+              "description": "The custom fields to set, keyed by field id, with its hyphens.",
+              "type": "object",
+              "minProperties": 1,
+              "patternProperties": {
+                "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$": { "$ref": "#/$defs/custom_field" }
+              },
+              "additionalProperties": false
+            },
+            "description": {
+              "description": "The description to set. At most 5,000 characters.",
+              "type": "string",
+              "maxLength": 5000
+            },
+            "determination": {
+              "description": "The determination to set, on an Incident case. Which ones Graph takes depends on the classification.",
+              "type": "string"
+            },
+            "display_name": {
+              "description": "The display name to set. At most 150 characters.",
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 150
+            },
+            "due_date_time": {
+              "description": "The due date to set.",
+              "$ref": "#/$defs/time"
+            },
+            "email_notification_recipients": {
+              "description": "Who to tell about the update.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "items": { "$ref": "#/$defs/email" }
+            },
+            "priority": {
+              "description": "The priority to set, on a Default case.",
+              "enum": ["veryLow", "low", "medium", "high", "critical"]
+            },
+            "severity": {
+              "description": "The severity to set, on an Incident case.",
+              "enum": ["informational", "low", "medium", "high"]
+            },
+            "summary": {
+              "description": "The summary to set, on an Incident case. At most 5,000 characters.",
+              "type": "string",
+              "maxLength": 5000
+            },
+            "tags": {
+              "description": "Tags to add to the ones an Incident case has.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "items": {
+                "description": "One tag. At most 50 characters.",
+                "type": "string",
+                "pattern": "\\S",
+                "maxLength": 50
+              }
+            }
+          }
+        },
+        "create_case_tasks": {
+          "description": "Tasks to add to the case, in this order.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/task" }
+        }
+      }
+    },
+    "task": {
+      "description": "One task.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["display_name"],
+      "properties": {
+        "display_name": {
+          "description": "The task's name. At most 150 characters.",
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 150
+        },
+        "description": {
+          "description": "What to do. At most 5,000 characters.",
+          "type": "string",
+          "maxLength": 5000
+        },
+        "assigned_to": {
+          "description": "The user to assign the task to. At most 150 characters.",
+          "type": "string",
+          "maxLength": 150
+        },
+        "priority": {
+          "description": "The task's priority.",
+          "enum": ["low", "medium", "high"],
+          "default": "medium"
+        },
+        "status": {
+          "description": "The status the task starts with.",
+          "enum": ["new", "inProgress", "failed", "partiallyCompleted", "skipped", "completed"],
+          "default": "new"
+        },
+        "due_date_time": {
+          "description": "When the task is due.",
+          "$ref": "#/$defs/time"
+        },
+        "closing_notes": {
+          "description": "The notes to record when the task is completed. At most 5,000 characters.",
+          "type": "string",
+          "maxLength": 5000
+        }
+      }
+    },
+    "custom_field": {
+      "description": "The value to set. Exactly one of these, to suit the field's type.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "maxProperties": 1,
+      "properties": {
+        "text": {
+          "description": "For a text field. At most 500 characters.",
+          "type": "string",
+          "maxLength": 500
+        },
+        "options": {
+          "description": "For an options field: the options to select.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "description": "One option. At most 500 characters.",
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 500
+          }
+        },
+        "number": {
+          "description": "For a number field.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "date_time": {
+          "description": "For a date and time field.",
+          "$ref": "#/$defs/time"
+        }
+      }
+    },
+    "guid": {
+      "description": "A GUID, with or without its hyphens.",
+      "type": "string",
+      "pattern": "^([0-9a-fA-F]{32}|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$"
+    },
+    "case_status_id": {
+      "description": "The id of a case status, not its name. A GUID, with or without its hyphens.",
+      "type": "string",
+      "pattern": "^([0-9a-fA-F]{32}|[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$"
+    },
+    "workspace_id": {
+      "description": "A workspace's GUID, with its hyphens.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"
+    },
+    "date_or_time": {
+      "description": "A date such as \"2027-06-30\" or a time such as \"2027-06-30T17:00:00Z\", in quotes so that YAML keeps it as text.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?$"
+    },
+    "time": {
+      "description": "A time in UTC written like \"2027-06-30T17:00:00Z\", with no offset or fraction, and in quotes so that YAML keeps it as text.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "email": {
+      "description": "An email address.",
+      "type": "string",
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      create_case_tasks:
+        - display_name: Task 1
+        - display_name: Task 2
+        - display_name: Task 3
+        - display_name: Task 4
+        - display_name: Task 5
+        - display_name: Task 6
+        - display_name: Task 7
+        - display_name: Task 8
+        - display_name: Task 9
+        - display_name: Task 10
+        - display_name: Task 11

@@ -1,0 +1,10 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Default]
+    conditions:
+      - property: casePriority
+        values: [1]
+    action:
+      create_case_tasks:
+        - display_name: Look

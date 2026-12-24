@@ -1,0 +1,5 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true

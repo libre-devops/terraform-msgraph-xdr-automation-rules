@@ -1,0 +1,9 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      create_case_tasks:
+        - display_name: Look
+          priority: critical

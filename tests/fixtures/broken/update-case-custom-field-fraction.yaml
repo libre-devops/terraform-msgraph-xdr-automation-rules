@@ -1,0 +1,10 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      update_case:
+        custom_fields:
+          6db665e6-8294-47ee-ab0e-2036403cd730:
+            number: 1.5

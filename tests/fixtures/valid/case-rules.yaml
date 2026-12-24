@@ -1,0 +1,133 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+# Every key a case rule takes, and every property but those of an incident's evidence, which are alike.
+automation_rules:
+  update_default_cases:
+    triggers_on: case
+    triggers_when: updated
+    case_types: [Default]
+    conditions:
+      - property: caseClosingNotes
+        operator: doesNotContain
+        values: [duplicate]
+      - property: casePriority
+        change: changedFrom
+        values: [low, VeryLow]
+      - property: caseAssignedTo
+        change: changed
+      - property: caseSlaPolicyDictionary
+        sla_policy_id: 55555555-5555-5555-5555-555555555555
+        change: changedTo
+        values: [atRisk, Breached]
+      - any:
+          - property: caseCustomField
+            field_id: 66666666-6666-6666-6666-666666666666
+            operator: isAfter
+            values: ["2027-01-01"]
+          - property: caseCustomField
+            field_id: 77777777-7777-7777-7777-777777777777
+            change: changedTo
+            values: [3]
+    action:
+      update_case:
+        assigned_to: soc@example.com
+        case_status_id: 88888888-8888-8888-8888-888888888888
+        closing_notes: Closed by a rule.
+        custom_fields:
+          66666666-6666-6666-6666-666666666666:
+            date_time: "2099-01-31T09:00:00Z"
+          77777777-7777-7777-7777-777777777777:
+            number: 0
+          BBBBBBBB-9999-9999-9999-999999999999:
+            options: [One, Two]
+          aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa:
+            text: ""
+        description: Updated by a rule.
+        display_name: Updated
+        due_date_time: "2099-01-31T09:00:00Z"
+        email_notification_recipients: [soc@example.com]
+        priority: critical
+
+  update_incidents:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      update_case:
+        classification: truePositive
+        determination: apt
+        severity: high
+        summary: What happened.
+        tags: [late, escalated]
+
+  tasks_on_both_types:
+    triggers_on: case
+    case_types: [Incident, Default]
+    conditions:
+      - property: caseAssignedTo
+        operator: isNot
+        values: [soc@example.com]
+      - property: caseDescription
+        operator: contains
+        values: [ransomware]
+      - property: caseDisplayName
+        operator: doesNotContain
+        values: [test]
+      - property: caseDueDate
+        operator: isBefore
+        values: ["2027-01-01T00:00:00Z"]
+      - property: caseStatus
+        values: [88888888-8888-8888-8888-888888888888]
+    action:
+      create_case_tasks:
+        - display_name: Every key of a task
+          description: What to do.
+          assigned_to: soc@example.com
+          priority: low
+          status: completed
+          due_date_time: "2099-01-31T09:00:00Z"
+          closing_notes: Done before it began.
+        - display_name: Only what a task needs
+
+  email_about_incidents:
+    triggers_on: case
+    triggers_when: updated
+    case_types: [Incident]
+    conditions:
+      - property: caseAlertProductName
+        operator: isAnyOf
+        values: [Microsoft Defender for Endpoint]
+      - property: caseAlertTitle
+        operator: isNoneOf
+        values: [Expected]
+      - property: caseIncidentCategories
+        operator: isAnyOf
+        values: [Execution, credentialAccess]
+      - property: caseIncidentCustomDetectionRuleIds
+        operator: isAnyOf
+        values: [bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb]
+      - property: caseIncidentRelatedAnalyticRuleIds
+        operator: isAnyOf
+        values: [cccccccc-cccc-cccc-cccc-cccccccccccc]
+      - property: caseIncidentSeverity
+        change: changedTo
+        values: [High]
+      - all:
+          - property: caseIncidentTags
+            change: added
+          - property: caseIncidentTags
+            operator: isNoneOf
+            values: [handled]
+      - property: caseEvidenceUserUserPrincipalName
+        operator: isAnyOf
+        values: [admin@example.com]
+    action:
+      send_case_email:
+        recipients: [soc@example.com]
+
+  playbook_for_incidents:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      run_playbook:
+        playbook_id: 44444444-4444-4444-4444-444444444444

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+automation_rules:
+  prioritise_phishing_cases:
+    display_name: "LDO: raise the priority of phishing cases"
+    # Off, because it changes real cases. Set this to true to use it.
+    enabled: false
+    triggers_on: case
+    # Default is a generic case, the only kind with a priority.
+    case_types: [Default]
+    conditions:
+      - property: caseDisplayName
+        operator: contains
+        values: [phishing]
+    action:
+      update_case:
+        priority: high
+        email_notification_recipients: [soc@example.com]

@@ -1,0 +1,12 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    conditions:
+      - property: caseCustomField
+        field_id: 6db665e6-8294-47ee-ab0e-2036403cd730
+        operator: isBefore
+        values: ["2099-01-01T00:00:00Z", "2099-02-01T00:00:00Z"]
+    action:
+      create_case_tasks:
+        - display_name: Look

@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+automation_rules:
+  resolve_authorised_test_alerts:
+    display_name: "LDO: resolve alerts from the authorised security test"
+    # Off, because it resolves real alerts. Set this to true to use it.
+    enabled: false
+    # The end of the test, in UTC and in quotes. Graph refuses a time that has passed.
+    expiration_date_time: "2035-12-31T23:59:59Z"
+    triggers_on: alert
+    # Every workspace, unless the workspace_ids variable names some.
+    tenant_wide: true
+    conditions:
+      # One of these is enough. A group can hold a group only where it is an alert rule's one condition.
+      - any:
+          # A custom detection rule of your own, by its name.
+          - property: alertCustomDetectionName
+            values: [LDO authorised test beacon]
+          - all:
+              - property: alertProductName
+                values: [Microsoft Defender for Endpoint]
+              - property: alertTitle
+                operator: contains
+                values: [authorised test]
+    action:
+      update_alert:
+        status: resolved
+        classification: informationalExpectedActivity
+        determination: securityTesting

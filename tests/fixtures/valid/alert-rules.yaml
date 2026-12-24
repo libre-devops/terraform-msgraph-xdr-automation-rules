@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+# Every key an alert rule takes, and every property it can check.
+automation_rules:
+  every_key:
+    display_name: Every key of an alert rule
+    id: "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+    enabled: false
+    triggers_on: alert
+    triggers_when: created
+    expiration_date_time: "2099-06-30T17:00:00Z"
+    workspace_ids: [11111111-1111-1111-1111-111111111111, AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE]
+    tenant_wide: false
+    conditions:
+      - any:
+          - property: alertSeverity
+            operator: is
+            values: [High, medium]
+          - all:
+              - property: alertTitle
+                operator: contains
+                values: [ransomware]
+              - property: alertStatus
+                values: [New]
+          - any:
+              - property: alertProductName
+                values: [Microsoft Defender for Endpoint]
+    match_all: false
+    action:
+      update_alert:
+        status: inProgress
+        classification: truePositive
+        determination: malware
+        assigned_to: soc@example.com
+
+  every_property:
+    triggers_on: alert
+    tenant_wide: true
+    conditions:
+      - property: alertAnalyticRuleId
+        values: [33333333-3333-3333-3333-333333333333]
+      - property: alertCustomDetectionName
+        operator: isNot
+        values: [Expected]
+      - property: alertProductName
+        values: [Microsoft Defender for Endpoint]
+      - property: alertSeverity
+        values: [Informational, low]
+      - property: alertStatus
+        operator: isNot
+        values: [Resolved]
+      - all:
+          - property: alertTitle
+            operator: doesNotContain
+            values: [test]
+    action:
+      run_playbook:
+        playbook_id: 44444444-4444-4444-4444-444444444444
+
+  # With every_key, a group of each kind in a group of each kind.
+  groups_in_all:
+    triggers_on: alert
+    tenant_wide: true
+    conditions:
+      - all:
+          - any:
+              - property: alertSeverity
+                operator: isNot
+                values: [Low]
+          - all:
+              - property: alertStatus
+                operator: isNot
+                values: [Resolved]
+    action:
+      run_playbook:
+        playbook_id: 44444444-4444-4444-4444-444444444444

@@ -1,0 +1,8 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident, Default]
+    match_all: true
+    action:
+      update_case:
+        tags: [vip]

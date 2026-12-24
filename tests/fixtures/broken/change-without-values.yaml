@@ -1,0 +1,11 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    triggers_when: updated
+    conditions:
+      - property: caseIncidentSeverity
+        change: changedTo
+    action:
+      create_case_tasks:
+        - display_name: Look

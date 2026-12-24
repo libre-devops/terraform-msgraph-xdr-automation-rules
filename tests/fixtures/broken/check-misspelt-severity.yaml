@@ -1,0 +1,10 @@
+automation_rules:
+  triage:
+    triggers_on: alert
+    tenant_wide: true
+    conditions:
+      - property: alertSeverity
+        values: [Critical]
+    action:
+      run_playbook:
+        playbook_id: 6db665e6-8294-47ee-ab0e-2036403cd730

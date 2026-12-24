@@ -1,0 +1,10 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    conditions:
+      - property: caseDueDate
+        values: ["2099-01-01", "2099-02-01"]
+    action:
+      create_case_tasks:
+        - display_name: Look

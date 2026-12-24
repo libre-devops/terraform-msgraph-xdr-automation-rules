@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+automation_rules:
+  email_when_severity_becomes_high:
+    display_name: "LDO: email the SOC when an incident becomes high severity"
+    # Off, because it sends email. Set the recipients, then set this to true to use it.
+    enabled: false
+    triggers_on: case
+    triggers_when: updated
+    case_types: [Incident]
+    conditions:
+      # What the update did, not what the incident holds now.
+      - property: caseIncidentSeverity
+        change: changedTo
+        values: [High]
+    action:
+      send_case_email:
+        recipients: [soc@example.com, soc-lead@example.com]

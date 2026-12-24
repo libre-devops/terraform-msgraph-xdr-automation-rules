@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+automation_rules:
+  serious_endpoint_incident_tasks:
+    display_name: "LDO: first tasks for serious endpoint incidents"
+    triggers_on: case
+    case_types: [Incident]
+    # Both must match: an alert from Defender for Endpoint, and one item of the group.
+    conditions:
+      - property: caseAlertProductName
+        operator: isAnyOf
+        values: [Microsoft Defender for Endpoint]
+      - any:
+          - property: caseIncidentSeverity
+            values: [High]
+          - property: caseEvidenceDeviceHostName
+            operator: isAnyOf
+            values: [ldo-dc-01, ldo-dc-02]
+    action:
+      create_case_tasks:
+        - display_name: Confirm the device's owner and purpose
+          priority: high
+        - display_name: Decide whether to isolate the device
+          description: Record the decision and the reason in the incident.
+          priority: high
+        - display_name: Record initial findings

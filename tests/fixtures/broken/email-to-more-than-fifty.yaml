@@ -1,0 +1,59 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    match_all: true
+    action:
+      send_case_email:
+        recipients:
+          - analyst01@example.com
+          - analyst02@example.com
+          - analyst03@example.com
+          - analyst04@example.com
+          - analyst05@example.com
+          - analyst06@example.com
+          - analyst07@example.com
+          - analyst08@example.com
+          - analyst09@example.com
+          - analyst10@example.com
+          - analyst11@example.com
+          - analyst12@example.com
+          - analyst13@example.com
+          - analyst14@example.com
+          - analyst15@example.com
+          - analyst16@example.com
+          - analyst17@example.com
+          - analyst18@example.com
+          - analyst19@example.com
+          - analyst20@example.com
+          - analyst21@example.com
+          - analyst22@example.com
+          - analyst23@example.com
+          - analyst24@example.com
+          - analyst25@example.com
+          - analyst26@example.com
+          - analyst27@example.com
+          - analyst28@example.com
+          - analyst29@example.com
+          - analyst30@example.com
+          - analyst31@example.com
+          - analyst32@example.com
+          - analyst33@example.com
+          - analyst34@example.com
+          - analyst35@example.com
+          - analyst36@example.com
+          - analyst37@example.com
+          - analyst38@example.com
+          - analyst39@example.com
+          - analyst40@example.com
+          - analyst41@example.com
+          - analyst42@example.com
+          - analyst43@example.com
+          - analyst44@example.com
+          - analyst45@example.com
+          - analyst46@example.com
+          - analyst47@example.com
+          - analyst48@example.com
+          - analyst49@example.com
+          - analyst50@example.com
+          - analyst51@example.com

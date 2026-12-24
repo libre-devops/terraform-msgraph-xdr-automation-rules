@@ -1,0 +1,10 @@
+automation_rules:
+  triage:
+    triggers_on: case
+    case_types: [Incident]
+    conditions:
+      - property: caseIncidentClassification
+        values: [truePositive]
+    action:
+      create_case_tasks:
+        - display_name: Look
