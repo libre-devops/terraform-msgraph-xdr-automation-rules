@@ -397,10 +397,9 @@ It refuses:
   task's, 100 for `assigned_to` on an alert and 150 on a case or a task, 50 for a tag, 500 for a
   custom field, and 5,000 for a description, a summary or closing notes
 
-A `retry_error_message_regex` is checked before all of those. It must not match an answer that worked: not
-its address, its status, or the name of a property in it. Nor may it match a 404, which is how Graph says
-that a rule is gone. One that matches a name or a text of your own still passes, and repeats the call until
-its timeout.
+A `retry_error_message_regex` is checked as well. It must not match an answer that worked: not its address,
+its status, or the name of a property in it. Nor may it match a 404, which is how Graph says that a rule is
+gone. One that matches a name or a text of your own still passes, and repeats the call until its timeout.
 
 A value made in the same run, such as the id of a new workspace, is unknown at plan. The ids, times, text
 and values of that rule are then checked at apply, before any rule is added or changed. Its other fields
@@ -435,7 +434,8 @@ passes.
 The schema takes a name in Graph's spelling, or with the case of its first letter changed. It leaves
 to the plan the count of nodes and SLA policies in a rule, two rules with one id, one workspace or custom
 field given in two spellings, and a day that the month does not have. In strict mode both tools also ask
-for quotes round a date or a time.
+for quotes round a date or a time. They report the same key twice in one file too, where Terraform keeps
+the last one without a word.
 
 The schema wants at least one rule in a file. To remove a file's last rule, remove the file, and take
 `automation_rules` out of the module block if the block reads that file alone.
