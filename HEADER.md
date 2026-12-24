@@ -664,6 +664,24 @@ Not tested on a live tenant yet:
 
 An example's keys are rules of your tenant like any other, and destroying the example deletes them.
 
+## Terraform policy
+
+[`policies`](./policies) holds [Terraform policies](https://developer.hashicorp.com/terraform/policy) for
+the resources this module manages. In an HCP Terraform or Terraform Enterprise policy set they check
+every plan, whichever module or resource block a resource comes from.
+
+| Policy | Resource | What it asks for |
+|--------|----------|------------------|
+| `automation_rule_that_resolves_alerts_has_conditions` | `msgraph_update_resource` | Set conditions, so that the rule closes only the alerts it is meant for. With none it closes every new alert it covers. Leave this warning if that is meant (`match_all` in the Libre DevOps module). |
+| `automation_rule_that_resolves_alerts_expires` | `msgraph_update_resource` | Set `expirationDateTime` in trigger (`expiration_date_time` in the Libre DevOps module), so that the rule does not go on closing alerts after the reason for it has passed. Without a time it never ends. |
+
+They warn and never stop a run, and the module works the same without them. To use them, copy the
+folder at a release tag into the repository behind your policy set, and raise `enforcement_level` on
+the ones that should stop a run. They need Terraform 1.17 or later. `just policy` checks them with
+[`tfpolicy`](https://developer.hashicorp.com/terraform/policy/install), and the
+[Terraform policy standards](https://libredevops.org/docs/documents/terraform-policy-standards) say how
+they are written.
+
 ## Developing
 
 Local work needs **PowerShell 7+** and **[`just`](https://github.com/casey/just)**, because the recipes
@@ -675,9 +693,9 @@ Run `just` to list recipes: `just update-ldo-pwsh` (install or force-update Libr
 PSGallery), `just validate`, `just scan` (Trivy only), `just pwsh-analyze` (PSScriptAnalyzer only),
 `just schema-coverage` (every provider argument and block exposed; needs uv), `just plan`,
 `just apply`, `just destroy`, `just e2e`, `just test`, `just yaml` (the YAML files against the
-schema; needs uv), and `just docs`. Releasing is also `just`:
-`just increment-release [patch|minor|major]` bumps, tags, and publishes a GitHub release, and the
-Terraform Registry picks up the tag.
+schema; needs uv), `just policy` (the Terraform policies and their tests; needs tfpolicy), and
+`just docs`. Releasing is also `just`: `just increment-release [patch|minor|major]` bumps, tags,
+and publishes a GitHub release, and the Terraform Registry picks up the tag.
 
 The tables of what Graph takes are in [`locals.tf`](./locals.tf), one line for each property or field,
 and the schema repeats them. A test fails when the two differ.
