@@ -36,10 +36,10 @@ about a case, update a case, or add tasks to it. A case is an incident (`Inciden
 These are not Microsoft Sentinel automation rules, which are Azure resources beside a Log Analytics
 workspace and run Logic Apps. For those, use
 [`libre-devops/sentinel-automation-rule/azurerm`](https://registry.terraform.io/modules/libre-devops/sentinel-automation-rule/azurerm/latest).
-The `run_playbook` action here starts a playbook generated in Defender, never a Logic App. By its
-description on Microsoft's page
-[Create automation rules](https://learn.microsoft.com/en-us/defender-xdr/siem-defender-create-automation-rules),
-the portal calls this kind an enhanced rule, and Sentinel's a standard rule.
+The `run_playbook` action here starts a playbook generated in Defender, never a Logic App. In the portal
+these are most likely the
+[enhanced rules](https://learn.microsoft.com/en-us/defender-xdr/siem-defender-create-automation-rules),
+and Sentinel's are the standard rules.
 
 - **The key gives the id.** Each rule's id is a GUID worked out from its key, so one key is the same
   rule in every tenant. Applying again after losing the state updates the same rules and adds no
@@ -338,7 +338,7 @@ A rule has exactly one.
 | -------- | ----- | ------ |
 | `run_playbook` | alert rules, and case rules for `[Incident]` | `playbook_id` |
 | `update_alert` | alert rules | `status` (`new`, `inProgress`, `resolved`), `classification` and `determination`, all three required, and `assigned_to` |
-| `send_case_email` | case rules | `recipients`, 1 to 50 addresses. By Microsoft's page on [SLA policies](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies#sla-notifications), whoever the case is assigned to gets the email too |
+| `send_case_email` | case rules | `recipients`, 1 to 50 addresses. When an SLA status changes, whoever the case is assigned to [gets the email too](https://learn.microsoft.com/en-us/defender-xdr/case-sla-policies#sla-notifications) |
 | `update_case` | case rules | at least one of the fields below |
 | `create_case_tasks` | case rules | a list of 1 to 10 tasks, each with a `display_name`, and `priority` (`low`, `medium`, `high`; default `medium`), `status` (`new`, `inProgress`, `failed`, `partiallyCompleted`, `skipped`, `completed`; default `new`), `description`, `assigned_to`, `due_date_time` and `closing_notes` |
 
@@ -351,9 +351,10 @@ Which fields `update_case` can set depends on `case_types`:
 | `[Default]` | `closing_notes`, `priority` (`veryLow`, `low`, `medium`, `high`, `critical`) |
 | `[Incident]` or `[Default]` | `custom_fields`, keyed by field id with its hyphens, each with one of `text`, `options`, `number` or `date_time` |
 
-`email_notification_recipients`, up to 30 addresses, goes with any of them but not alone. What `tags`
-does to a case is from Microsoft's page
-[updateCaseActionPayload](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-updatecaseactionpayload?view=graph-rest-beta).
+`email_notification_recipients`, up to 30 addresses, goes with any of them but not alone. That `tags` are
+added and replace none is
+[documented](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-updatecaseactionpayload?view=graph-rest-beta),
+and not tested.
 
 Graph takes only these pairs of `classification` and `determination`. `update_case` can set a
 classification alone.
@@ -471,7 +472,7 @@ run "plan" {
 - **Beta.** The API is only in Graph beta, for the
   [global cloud](https://learn.microsoft.com/en-us/graph/api/security-automation-rule-update?view=graph-rest-beta),
   and may change. See [what the beta API does](#what-the-beta-api-does).
-- **Licence.** The pages of this API name none. In the portal such rules need a tenant that can use
+- **Licence.** None is named for this API. In the portal such rules need a tenant that can use
   [ISOC](https://learn.microsoft.com/en-us/defender-xdr/isoc-overview), which takes Microsoft Defender
   Suite, Microsoft 365 E5 or Microsoft 365 E7.
 - **Run it as a service principal.** It needs the Microsoft Graph application permission
@@ -488,7 +489,7 @@ run "plan" {
   change made in the portal.
 - **Whether a rule ran is shown only in Defender.** The API
   [does not show it](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-rules-overview?view=graph-rest-beta#scope-and-limitations).
-  By Microsoft's pages the activity of the alert or case does, and so does the
+  Look at the activity of the alert or case, or at the
   [`SOCHealth`](https://learn.microsoft.com/en-us/defender-xdr/sochealth-monitor-automation) table in
   advanced hunting, which is in preview.
 - **A key is one rule in the whole tenant.** Two stacks with the same key manage the same rule. Each
@@ -519,16 +520,16 @@ then shows that the rule does not work as meant. Copy each id from where it is l
 | `case_status_id`, and `values` of `caseStatus` | `GET security/caseManagement/caseTypeConfigurations/{type}/statuses` | `CaseManagement.Read.All` |
 | `field_id`, and keys of `custom_fields` | `GET security/caseManagement/caseTypeConfigurations/{type}/customFields` | `CaseManagement.Read.All` |
 | `sla_policy_id` | `GET security/caseManagement/caseTypeConfigurations/{type}/slaPolicies` | [`CaseManagement.Read.All`](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-casetypeconfiguration-list-slapolicies?view=graph-rest-beta#permissions) |
-| `playbook_id` | `GET security/automation/playbooks`, where the API is available. The playbook's `input` must be `alert` for an alert rule and `incidentCase` for a case rule. Logic Apps are not listed. This is from [runPlaybookActionPayload](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-runplaybookactionpayload?view=graph-rest-beta). A playbook is [created disabled](https://learn.microsoft.com/en-us/defender-xdr/siem-defender-generate-playbooks): activate it in the portal | |
+| `playbook_id` | `GET security/automation/playbooks`, where the API is available. The playbook's `input` must be `alert` for an alert rule and `incidentCase` for a case rule. Logic Apps are [not listed](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-runplaybookactionpayload?view=graph-rest-beta). A playbook is [created disabled](https://learn.microsoft.com/en-us/defender-xdr/siem-defender-generate-playbooks): activate it in the portal | |
 | `workspace_ids` | not in Graph. Use the workspace's customer id: `workspace_id` of `azurerm_log_analytics_workspace`. A tenant without a workspace uses `tenant_wide: true` | |
-| `values` of `alertAnalyticRuleId`, `caseIncidentRelatedAnalyticRuleIds` and `caseIncidentCustomDetectionRuleIds` | Microsoft's pages do not say which id of a rule these hold | |
+| `values` of `alertAnalyticRuleId`, `caseIncidentRelatedAnalyticRuleIds` and `caseIncidentCustomDetectionRuleIds` | Which id of a rule these hold is not documented | |
 
 `{type}` is `incidentCase` for `Incident` and `genericCase` for `Default`. Graph saves a status of the
 other type without an error too. For a rule on both types, use a status that is listed under both.
 
-`assigned_to` is not checked either: Graph saves any text.
-[Microsoft's example](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-case-update?view=graph-rest-beta)
-for a case gives an address, such as `john.doe@contoso.com`.
+`assigned_to` is not checked either: Graph saves any text. A case takes
+[an address](https://learn.microsoft.com/en-us/graph/api/security-casemanagement-case-update?view=graph-rest-beta),
+such as `john.doe@contoso.com`.
 
 ### Removing rules
 
@@ -638,20 +639,20 @@ Not tested on a live tenant yet:
 
 - Whether a rule matches and acts as it is written.
 - That these are the rules the portal calls enhanced rules. Their triggers, case types, actions and expiry
-  match in Microsoft's description.
+  match.
 - Whether a change that a rule makes to a case counts as an update, and so starts the rules on updates,
-  itself included. Microsoft's pages do not say. Give such a rule a condition that no longer matches once it
-  has acted.
+  itself included. It is not documented. Give such a rule a condition that no longer matches once it has
+  acted.
 - Whether one match is enough when a check with `is`, `isNot`, `contains` or `doesNotContain` has
   several `values`. A group of checks with one value each leaves no doubt.
 - Which operators Graph takes for each type of custom field.
-- That `workspace_ids` takes a workspace's customer id. Microsoft's pages ask for the workspace's GUID, and
-  Graph saves any GUID without an error.
-- Signing in as a user. The
-  [overview page](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-rules-overview?view=graph-rest-beta#permissions)
-  has a delegated permission of the same name, and the user also needs rights in Defender over what the
-  rule covers. The portal asks for the Unified RBAC permission Automation Rules, read and write. Whether the
-  Azure CLI can get the Graph permission is not known.
+- That `workspace_ids` takes a workspace's customer id. It is documented as the workspace's GUID, and Graph
+  saves any GUID without an error.
+- Signing in as a user. There is a
+  [delegated permission](https://learn.microsoft.com/en-us/graph/api/resources/security-automation-rules-overview?view=graph-rest-beta#permissions)
+  of the same name, and the user also needs rights in Defender over what the rule covers: in the portal, the
+  Unified RBAC permission Automation Rules, read and write. Whether the Azure CLI can get the Graph permission
+  is not known.
 
 ## Examples
 
