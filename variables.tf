@@ -56,7 +56,8 @@ the plan, also when the rules are sensitive.
     case_types to be Incident alone, closing_notes and priority need Default alone, and
     custom_fields needs one or the other. custom_fields is keyed by field id, with its hyphens, and
     each entry has one of text, options, number and date_time. Case rules.
-  - create_case_tasks: adds a list of 1 to 10 tasks to the case. Case rules.
+  - create_case_tasks: adds a list of 1 to 10 tasks to the case. Case rules. Defender was seen to
+    keep such a rule and add no task: see the README.
 DESC
   type = map(object({
     display_name         = optional(string)

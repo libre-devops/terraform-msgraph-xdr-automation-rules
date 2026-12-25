@@ -14,12 +14,14 @@
 
 # Minimal example
 
-One YAML file, [`automation/tasks.yaml`](./automation/tasks.yaml), read with `yamldecode`: a rule that
-adds two tasks to each new incident of high severity. It needs no ids. It changes nothing else on an
-incident, so it is on from the start.
+One YAML file, [`automation/cases.yaml`](./automation/cases.yaml), read with `yamldecode`: a rule that
+sets the priority of a new generic case to high when its name has `urgent` in it. It needs no ids, and it
+is on from the start.
+
+To see it work, make a generic case with that word in its name. Its priority changes within seconds.
 
 Runs as a service principal with the Microsoft Graph application permission
-`AutomationRules.ReadWrite.All`. Destroying it deletes the rule, not the tasks it has added.
+`AutomationRules.ReadWrite.All`. Destroying it deletes the rule, and leaves the priorities it has set.
 
 To try it with local state, copy `backend_override.tf.example` to `backend_override.tf`, then run
 `terraform init` and `terraform plan`.
@@ -29,25 +31,23 @@ To try it with local state, copy `backend_override.tf.example` to `backend_overr
 <!-- BEGIN_TF_DOCS -->
 ## Example configuration
 
-`automation/tasks.yaml`
+`automation/cases.yaml`
 
 ```yaml
 # yaml-language-server: $schema=../../../schema/automation-rules.schema.json
 automation_rules:
-  high_severity_incident_tasks:
-    display_name: "LDO: first tasks for high-severity incidents"
+  raise_urgent_cases:
+    display_name: "LDO: raise the priority of urgent cases"
     triggers_on: case
-    case_types: [Incident]
+    # Default is a generic case, the only kind with a priority.
+    case_types: [Default]
     conditions:
-      - property: caseIncidentSeverity
-        values: [High]
+      - property: caseDisplayName
+        operator: contains
+        values: [urgent]
     action:
-      create_case_tasks:
-        - display_name: Review related alerts
-          description: Look for a user, device or address that the alerts have in common.
-          priority: high
-        - display_name: Record initial findings
-          priority: high
+      update_case:
+        priority: high
 ```
 
 `main.tf`
@@ -57,7 +57,7 @@ automation_rules:
 module "xdr_automation_rules" {
   source = "../.."
 
-  automation_rules = yamldecode(file("${path.module}/automation/tasks.yaml")).automation_rules
+  automation_rules = yamldecode(file("${path.module}/automation/cases.yaml")).automation_rules
 }
 ```
 

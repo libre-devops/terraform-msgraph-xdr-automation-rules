@@ -18,7 +18,7 @@ run "minimal_example" {
   }
 
   assert {
-    condition     = keys(output.automation_rules) == ["high_severity_incident_tasks"] && output.automation_rules["high_severity_incident_tasks"].display_name == "LDO: first tasks for high-severity incidents"
+    condition     = keys(output.automation_rules) == ["raise_urgent_cases"] && output.automation_rules["raise_urgent_cases"].display_name == "LDO: raise the priority of urgent cases"
     error_message = "The minimal example should make the one rule in its file."
   }
 }
@@ -31,7 +31,7 @@ run "complete_example" {
   }
 
   assert {
-    condition     = keys(output.ids) == ["email_when_severity_becomes_high", "prioritise_phishing_cases", "resolve_authorised_test_alerts", "serious_endpoint_incident_tasks"] && keys(output.automation_rules) == keys(output.ids)
+    condition     = keys(output.ids) == ["email_when_severity_becomes_high", "prioritise_phishing_cases", "resolve_authorised_test_alerts", "tag_serious_endpoint_incidents"] && keys(output.automation_rules) == keys(output.ids)
     error_message = "The complete example should make every rule in its folder."
   }
 }
@@ -63,13 +63,13 @@ run "examples_do_not_act_on_their_own" {
   }
 
   assert {
-    condition     = length(msgraph_update_resource.this) == 5 && alltrue([for rule in msgraph_update_resource.this : rule.body.action.actionType == "createCaseTasks" || !rule.body.trigger.isEnabled])
-    error_message = "An example rule that resolves, changes or emails should be off. Only the ones that add tasks may run."
+    condition     = [for key, rule in msgraph_update_resource.this : key if rule.body.trigger.isEnabled] == ["raise_urgent_cases"] && length(msgraph_update_resource.this) == 5
+    error_message = "An example rule that touches an alert or an incident, or sends an email, should be off. Only the minimal example's may run."
   }
 
   assert {
-    condition     = toset([for rule in msgraph_update_resource.this : rule.body.action.actionType]) == toset(["createCaseTasks", "sendCaseEmail", "updateAlert", "updateCase"])
-    error_message = "The examples should show every action that needs nothing made in Defender first."
+    condition     = toset([for rule in msgraph_update_resource.this : rule.body.action.actionType]) == toset(["sendCaseEmail", "updateAlert", "updateCase"])
+    error_message = "The examples should show an email, an alert update and a case update."
   }
 }
 

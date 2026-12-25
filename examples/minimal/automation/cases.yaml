@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../../../schema/automation-rules.schema.json
+automation_rules:
+  raise_urgent_cases:
+    display_name: "LDO: raise the priority of urgent cases"
+    triggers_on: case
+    # Default is a generic case, the only kind with a priority.
+    case_types: [Default]
+    conditions:
+      - property: caseDisplayName
+        operator: contains
+        values: [urgent]
+    action:
+      update_case:
+        priority: high

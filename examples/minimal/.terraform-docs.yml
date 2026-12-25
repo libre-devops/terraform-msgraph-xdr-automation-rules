@@ -11,10 +11,10 @@ recursive:
 content: |-
   ## Example configuration
 
-  `automation/tasks.yaml`
+  `automation/cases.yaml`
 
   ```yaml
-  {{ include "automation/tasks.yaml" }}
+  {{ include "automation/cases.yaml" }}
   ```
 
   `main.tf`

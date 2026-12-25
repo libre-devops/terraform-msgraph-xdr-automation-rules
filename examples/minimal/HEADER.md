@@ -14,12 +14,14 @@
 
 # Minimal example
 
-One YAML file, [`automation/tasks.yaml`](./automation/tasks.yaml), read with `yamldecode`: a rule that
-adds two tasks to each new incident of high severity. It needs no ids. It changes nothing else on an
-incident, so it is on from the start.
+One YAML file, [`automation/cases.yaml`](./automation/cases.yaml), read with `yamldecode`: a rule that
+sets the priority of a new generic case to high when its name has `urgent` in it. It needs no ids, and it
+is on from the start.
+
+To see it work, make a generic case with that word in its name. Its priority changes within seconds.
 
 Runs as a service principal with the Microsoft Graph application permission
-`AutomationRules.ReadWrite.All`. Destroying it deletes the rule, not the tasks it has added.
+`AutomationRules.ReadWrite.All`. Destroying it deletes the rule, and leaves the priorities it has set.
 
 To try it with local state, copy `backend_override.tf.example` to `backend_override.tf`, then run
 `terraform init` and `terraform plan`.

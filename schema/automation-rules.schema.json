@@ -1563,7 +1563,7 @@
           }
         },
         "create_case_tasks": {
-          "description": "Tasks to add to the case, in this order.",
+          "description": "Tasks to add to the case, in this order. Defender was seen to keep such a rule and add no task: see the README.",
           "type": "array",
           "minItems": 1,
           "maxItems": 10,

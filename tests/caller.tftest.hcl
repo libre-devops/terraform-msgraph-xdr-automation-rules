@@ -10,7 +10,7 @@ run "plan" {
   }
 
   assert {
-    condition     = keys(output.automation_rules) == ["high_severity_incident_tasks"]
-    error_message = "The rule for high-severity incidents should be planned."
+    condition     = keys(output.automation_rules) == ["raise_urgent_cases"]
+    error_message = "The rule for urgent cases should be planned."
   }
 }

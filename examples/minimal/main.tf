@@ -2,5 +2,5 @@
 module "xdr_automation_rules" {
   source = "../.."
 
-  automation_rules = yamldecode(file("${path.module}/automation/tasks.yaml")).automation_rules
+  automation_rules = yamldecode(file("${path.module}/automation/cases.yaml")).automation_rules
 }

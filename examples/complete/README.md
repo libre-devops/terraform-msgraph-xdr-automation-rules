@@ -18,14 +18,14 @@ Four rules in a folder of YAML, [`automation/`](./automation), with a file for e
 reads the folder with `yamldecode` and passes it to the module, so adding a rule is adding a file. The
 same key in two files fails the plan.
 
-| File | What the rule does | What it shows | On |
-| ---- | ------------------ | ------------- | -- |
-| [`endpoint-incidents.yaml`](./automation/endpoint-incidents.yaml) | Adds tasks to a serious endpoint incident | A check and a group side by side | Yes |
-| [`authorised-testing.yaml`](./automation/authorised-testing.yaml) | Resolves the alerts of an authorised security test | An alert rule, a group in a group, and an expiry | No |
-| [`escalation.yaml`](./automation/escalation.yaml) | Emails the SOC when an incident becomes high severity | A check of what an update changed | No |
-| [`phishing-cases.yaml`](./automation/phishing-cases.yaml) | Raises the priority of generic cases about phishing, and tells the SOC | `update_case` | No |
+| File | What the rule does | What it shows |
+| ---- | ------------------ | ------------- |
+| [`endpoint-incidents.yaml`](./automation/endpoint-incidents.yaml) | Tags a serious endpoint incident | A check and a group side by side |
+| [`authorised-testing.yaml`](./automation/authorised-testing.yaml) | Resolves the alerts of an authorised security test | An alert rule, a group in a group, and an expiry |
+| [`escalation.yaml`](./automation/escalation.yaml) | Emails the SOC when an incident becomes high severity | A check of what an update changed |
+| [`phishing-cases.yaml`](./automation/phishing-cases.yaml) | Raises the priority of generic cases about phishing, and tells the SOC | A generic case, and an email with the change |
 
-Three rules are off because they would change or email a real alert or case. To use one, check its
+All four are off, because they would change or email a real alert or case. To use one, check its
 conditions, replace the `example.com` addresses, and set `enabled` to true in its file.
 
 The alert rule covers every workspace in the tenant. To cover only some, give their GUIDs in the
@@ -80,8 +80,10 @@ automation_rules:
 ```yaml
 # yaml-language-server: $schema=../../../schema/automation-rules.schema.json
 automation_rules:
-  serious_endpoint_incident_tasks:
-    display_name: "LDO: first tasks for serious endpoint incidents"
+  tag_serious_endpoint_incidents:
+    display_name: "LDO: tag serious endpoint incidents"
+    # Off, because it changes real incidents. Set this to true to use it.
+    enabled: false
     triggers_on: case
     case_types: [Incident]
     # Both must match: an alert from Defender for Endpoint, and one item of the group.
@@ -96,13 +98,8 @@ automation_rules:
             operator: isAnyOf
             values: [ldo-dc-01, ldo-dc-02]
     action:
-      create_case_tasks:
-        - display_name: Confirm the device's owner and purpose
-          priority: high
-        - display_name: Decide whether to isolate the device
-          description: Record the decision and the reason in the incident.
-          priority: high
-        - display_name: Record initial findings
+      update_case:
+        tags: [Serious endpoint incident]
 ```
 
 `automation/escalation.yaml`
